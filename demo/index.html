@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vega & Vega-Lite Demo</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f8f9fa;
+        color: #212529;
+        margin: 0;
+        padding: 2rem;
+      }
+
+      h1 {
+        margin: 0 0 0.25rem;
+        font-size: 1.75rem;
+      }
+
+      .subtitle {
+        color: #6c757d;
+        margin: 0 0 2.5rem;
+        font-size: 0.95rem;
+      }
+
+      .charts {
+        display: flex;
+        flex-direction: column;
+        gap: 2rem;
+      }
+
+      /* Each example is a row: chart on the left, its spec on the right. */
+      .chart-section {
+        display: grid;
+        grid-template-columns: 460px minmax(0, 1fr);
+        gap: 1.5rem;
+        background: #fff;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 1.5rem;
+      }
+
+      @media (max-width: 1000px) {
+        .chart-section { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      .spec-pane {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      .spec-tabs {
+        display: flex;
+        gap: 0.25rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .spec-tabs button {
+        font: inherit;
+        font-size: 0.8rem;
+        padding: 3px 10px;
+        border: 1px solid #dee2e6;
+        border-radius: 4px;
+        background: #fff;
+        color: #495057;
+        cursor: pointer;
+      }
+
+      .spec-tabs button[aria-selected="true"] {
+        background: #212529;
+        border-color: #212529;
+        color: #fff;
+      }
+
+      .spec-pane pre {
+        flex: 1;
+        margin: 0;
+        max-height: 460px;
+        overflow: auto;
+        padding: 0.75rem 1rem;
+        background: #f6f8fa;
+        border: 1px solid #e9ecef;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        line-height: 1.45;
+      }
+
+      .json-key    { color: #0550ae; }
+      .json-string { color: #0a3069; }
+      .json-number { color: #953800; }
+      .json-literal { color: #8250df; }
+
+      .chart-section h2 {
+        margin: 0 0 0.25rem;
+        font-size: 1.1rem;
+      }
+
+      .chart-section .description {
+        color: #6c757d;
+        font-size: 0.85rem;
+        margin: 0 0 1rem;
+      }
+
+      .badge {
+        display: inline-block;
+        font-size: 0.7rem;
+        font-weight: 600;
+        padding: 2px 7px;
+        border-radius: 3px;
+        margin-left: 0.5rem;
+        vertical-align: middle;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .badge-vega { background: #e8f4fd; color: #1a6fad; }
+      .badge-vl   { background: #f0f9ee; color: #2d7a2d; }
+      .badge-anim { background: #f3eefc; color: #6639ba; }
+
+      .toolbar {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .chart-container {
+        min-height: 320px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .hint {
+        margin-top: 2.5rem;
+        padding: 0.875rem 1.25rem;
+        background: #fff3cd;
+        border: 1px solid #ffc107;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        color: #664d03;
+      }
+
+      .hint code {
+        background: rgba(0,0,0,0.07);
+        padding: 1px 5px;
+        border-radius: 3px;
+        font-size: 0.82rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Vega &amp; Vega-Lite</h1>
+    <p class="subtitle">Interactive bar charts — hover and click each bar, then check the console</p>
+    <p><a href="/violin.html">Open the animated violin-plot example</a></p>
+
+    <div class="charts">
+      <section class="chart-section">
+        <div class="chart-pane">
+          <h2>Vega <span class="badge badge-vega">Low-level API</span></h2>
+          <p class="description">
+            Built with <code>vega.parse()</code> + <code>vega.View</code> directly. Hover color is driven by
+            the <code>hover</code> encoding block; events via <code>view.addEventListener</code>.
+          </p>
+          <div class="toolbar">
+            <button id="vega-random">Randomize</button>
+          </div>
+          <div class="chart-container">
+            <div id="vega-chart"></div>
+          </div>
+        </div>
+        <div class="spec-pane" id="vega-spec"></div>
+      </section>
+
+      <section class="chart-section">
+        <div class="chart-pane">
+          <h2>Vega-Lite <span class="badge badge-vl">High-level API</span></h2>
+          <p class="description">
+            Built with <code>vega-embed</code>, which compiles the Vega-Lite spec to Vega internally.
+            Hover/click state is managed by <code>params</code> selections; events via the same
+            <code>view.addEventListener</code> on the returned view.
+          </p>
+          <div class="chart-container">
+            <div id="vegalite-chart"></div>
+          </div>
+        </div>
+        <div class="spec-pane" id="vegalite-spec"></div>
+      </section>
+
+      <section class="chart-section">
+        <div class="chart-pane">
+          <h2>Animated Vega <span class="badge badge-anim">Transitions</span></h2>
+          <p class="description">
+            A Vega spec with a <code>transition</code> block on each mark, compiled by
+            <code>vega-animated</code>. Bars grow from their <code>enter</code> values to their
+            <code>update</code> values; Randomize tweens them from wherever they are.
+          </p>
+          <div class="toolbar">
+            <button id="animated-random">Randomize</button>
+            <button id="animated-replay">Replay</button>
+          </div>
+          <div class="chart-container">
+            <div id="animated-chart"></div>
+          </div>
+        </div>
+        <div class="spec-pane" id="animated-spec"></div>
+      </section>
+    </div>
+
+    <div class="hint">
+      Open <strong>DevTools &rarr; Console</strong> (<code>F12</code> / <code>Cmd+Option+I</code>) to see
+      click and mouseover events logged from the charts.
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
