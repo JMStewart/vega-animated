@@ -5,8 +5,8 @@ Vega-Lite in this repo. It records what has been built so far, what was verified
 Vega-Lite internals, the design decisions made (and why), and a phased plan with acceptance
 criteria.
 
-> **Packaging update:** the repository is now library-first. The publishable ESM package is built
-> from `src/index.ts` into `dist/`; the original Vite page lives in `demo/` as a runnable example.
+> **Packaging update:** the publishable ESM package and original Vite demo live in the pnpm workspace
+> at `packages/vega-animated/`. Paths for the existing library and demo below are relative to that package.
 > This document's remaining implementation phases still describe the transition engine work.
 
 Read the "Current state" and "Verified facts" sections before changing anything; several
@@ -30,7 +30,7 @@ convenience wrappers around the Vega View or vega-embed APIs.
 
 ## 2. Current state of the repo
 
-ESM library package and Vite demo, managed with pnpm. No git repo or test framework yet.
+ESM library package and Vite demo, managed with pnpm. The test harness is planned in Phase 0.
 
 ```
 package.json            publishable ESM metadata; Vega is a peer dependency

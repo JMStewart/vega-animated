@@ -1,0 +1,36 @@
+{
+  "name": "vega-animated",
+  "version": "0.1.0",
+  "description": "Transitions for extended Vega specifications.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": true,
+  "scripts": {
+    "dev": "vite --config vite.demo.config.js",
+    "build": "pnpm run build:lib && pnpm run build:demo",
+    "build:lib": "node scripts/build-library.mjs",
+    "build:demo": "vite build --config vite.demo.config.js",
+    "preview": "vite preview --config vite.demo.config.js",
+    "prepack": "pnpm run build:lib"
+  },
+  "peerDependencies": {
+    "vega": "^6.4.0"
+  },
+  "devDependencies": {
+    "vega": "^6.4.0",
+    "vega-embed": "^7.3.0",
+    "esbuild": "^0.28.1",
+    "typescript": "^5.9.3",
+    "vega-lite": "^6.5.0",
+    "vite": "^6.0.0"
+  }
+}

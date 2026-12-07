@@ -173,7 +173,9 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  packages/vega-animated:
     devDependencies:
       esbuild:
         specifier: ^0.28.1
