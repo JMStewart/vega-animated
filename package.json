@@ -4,7 +4,8 @@
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "dev": "pnpm --filter vega-animated dev",
-    "build": "pnpm --filter vega-animated build",
+    "dev:playground": "pnpm build:lib && pnpm --filter @vega-animated/playground dev",
+    "build": "pnpm -r run build",
     "build:lib": "pnpm --filter vega-animated build:lib",
     "build:demo": "pnpm --filter vega-animated build:demo",
     "preview": "pnpm --filter vega-animated preview"

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vega Animated Playground</title>
+  </head>
+  <body>
+    <main>
+      <h1>Vega Animated Playground</h1>
+      <div class="workspace">
+        <section class="panel editor-panel" aria-labelledby="spec-heading">
+          <header>
+            <h2 id="spec-heading">Vega spec</h2>
+            <span>JSON</span>
+          </header>
+          <div id="editor"></div>
+        </section>
+        <section class="panel" aria-labelledby="preview-heading">
+          <header>
+            <h2 id="preview-heading">Preview</h2>
+            <button id="replay" type="button" disabled>Replay animation</button>
+          </header>
+          <p id="status" role="status">Rendering preview…</p>
+          <div id="preview"></div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
