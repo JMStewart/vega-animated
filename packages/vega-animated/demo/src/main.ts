@@ -1,7 +1,7 @@
 import * as vega from 'vega';
 import embed from 'vega-embed';
 import { compile as compileVegaLite, type TopLevelSpec } from 'vega-lite';
-import { transitions } from '../../src/index.js';
+import { transitions, VegaSpec } from '../../src/index.js';
 
 type ChartDatum = { category: string; amount: number };
 type SpecTab = { label: string; spec: unknown };
@@ -149,7 +149,7 @@ const vegaLiteSpec = {
 // ---------------------------------------------------------------------------
 const stagger = { scale: 'xscale', field: 'category', interval: 80 };
 
-const animatedSpec = {
+const animatedSpec: VegaSpec = {
   $schema: 'https://vega.github.io/schema/vega/v6.json',
   width: 400,
   height: 280,
@@ -216,7 +216,7 @@ const animatedSpec = {
         enter: {
           x: { scale: 'xscale', field: 'category', band: 0.5 },
           y: { scale: 'yscale', value: 0, offset: -6 },
-          text: { value: 0 },
+          text: { signal: '0' },
           align: { value: 'center' },
           baseline: { value: 'bottom' },
           fill: { value: '#555' },

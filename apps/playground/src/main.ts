@@ -39,7 +39,7 @@ async function render(text: string, requestedRevision: number) {
     const logger = vega.logger();
     const errors: string[] = [];
     animation = transitions(spec);
-    view = new vega.View(vega.parse(animation.spec as vega.Spec), {
+    view = new vega.View(vega.parse(animation.spec), {
       renderer: 'svg',
       container: chart,
       hover: true,

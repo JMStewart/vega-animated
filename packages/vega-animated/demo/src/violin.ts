@@ -1,9 +1,9 @@
 import * as vega from 'vega';
-import { transitions } from '../../src/index.js';
+import { transitions, VegaSpec } from '../../src/index.js';
 
 // Based on https://vega.github.io/vega/examples/violin-plot/
 // The original transform pipeline and marks are retained; transition blocks add the motion.
-const violinSpec = {
+const violinSpec: VegaSpec = {
   $schema: 'https://vega.github.io/schema/vega/v6.json',
   description: 'An animated violin plot showing penguin body-mass distributions.',
   width: 500,

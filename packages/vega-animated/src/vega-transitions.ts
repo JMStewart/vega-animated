@@ -29,7 +29,7 @@
 //
 //   const anim = transitions(spec);              // compile to plain Vega
 //   const view = new vega.View(vega.parse(anim.spec), { ... });
-//   anim.attach(view);                           // drives the clock
+//   anim.attach(view: VegaViewLike);                           // drives the clock
 //   await view.runAsync();
 //   anim.replay();                               // re-run enter -> update
 //
@@ -45,8 +45,47 @@
 // ---------------------------------------------------------------------------
 import * as vega from 'vega';
 import { expressionFunction, isObject, isString, splitAccessPath, stringValue } from 'vega';
+import type { MarkTransition, VegaMark, VegaSpec, VegaViewLike } from './index.js';
 
 type ColorInterpolation = (value: number) => string;
+type ChannelKind = 'color' | 'text' | 'number';
+type Ease = (t: number) => number;
+type ColorSpace = NonNullable<MarkTransition['colorSpace']>;
+type Fail = (message: string) => never;
+
+interface CompiledMark {
+  duration: number;
+  ease: Ease;
+  colorSpace: ColorSpace;
+  kinds: Record<string, ChannelKind>;
+}
+
+interface Tween {
+  from: unknown;
+  to: unknown;
+  start: number;
+  delay: number;
+}
+
+// Channels are selected by name at runtime, across all of Vega's mark-specific encodings.
+interface ValueRef {
+  signal?: string;
+  field?: vega.Field;
+  value?: unknown;
+  scale?: vega.Field;
+  range?: number | boolean;
+  band?: number | boolean;
+  exponent?: number | ValueRef;
+  mult?: number | ValueRef;
+  offset?: number | ValueRef;
+  round?: boolean;
+  extra?: boolean;
+  gradient?: unknown;
+  color?: unknown;
+}
+
+type Encoding = Record<string, ValueRef | ValueRef[] | undefined>;
+
 type Interpolate = (colorSpace: string) => (from: string, to: string) => ColorInterpolation;
 
 // Vega re-exports this runtime function, but its current declaration package does not expose it.
@@ -57,46 +96,48 @@ const COLOR_CHANNELS = new Set(['fill', 'stroke']);
 const COLOR_SPACES = new Set([
   'rgb', 'hsl', 'hsl-long', 'lab', 'hcl', 'hcl-long', 'cubehelix', 'cubehelix-long',
 ]);
-const DEFAULTS = { duration: 500, delay: 0, ease: 'cubicInOut', colorSpace: 'rgb' };
+const DEFAULTS = { duration: 500, delay: 0, ease: 'cubicInOut', colorSpace: 'rgb' } satisfies Required<Pick<MarkTransition, 'duration' | 'delay' | 'ease' | 'colorSpace'>>;
 
 const clock = () => (typeof performance !== 'undefined' ? performance : Date).now();
 const nextFrame = typeof requestAnimationFrame !== 'undefined'
   ? requestAnimationFrame
-  : (fn) => setTimeout(fn, 16);
+  : (fn: () => void) => setTimeout(fn, 16);
 const cancelFrame = typeof cancelAnimationFrame !== 'undefined' ? cancelAnimationFrame : clearTimeout;
 
-const instances = new Map();
+const instances = new Map<string, Transitions>();
 let nextId = 0;
 
 // Expression functions are global, so one registration serves every instance;
 // the first argument routes the call to the instance that compiled the spec.
-expressionFunction('vt_tween', (instanceId, markId, channel, key, from, to, delay) => {
+expressionFunction('vt_tween', (
+  instanceId: string, markId: string, channel: string, key: unknown, from: unknown, to: unknown, delay: number,
+) => {
   const instance = instances.get(instanceId);
   return instance ? instance.tween(markId, channel, key, from, to, delay) : to;
 });
 
-expressionFunction('vt_stagger_delay', (value, interval) => {
+expressionFunction('vt_stagger_delay', (value: number, interval: number) => {
   if (!Number.isFinite(value) || value < 0) return 0;
   const delay = value * interval;
   return Number.isFinite(delay) ? delay : 0;
 });
 
-export function transitions(spec) {
+export function transitions(spec: VegaSpec) {
   return new Transitions(spec);
 }
 
 class Transitions {
   id: string;
-  marks: Map<string, any>;
+  marks: Map<string, CompiledMark>;
   state: Map<string, KeyStore>;
-  view: any;
-  frame: any;
+  view: VegaViewLike | null;
+  frame: ReturnType<typeof nextFrame> | null;
   pending: boolean;
   animating: boolean;
-  source: any;
-  spec: any;
+  source: VegaSpec;
+  spec: vega.Spec;
 
-  constructor(spec) {
+  constructor(spec: VegaSpec) {
     this.id = `vt${nextId++}`;
     this.marks = new Map(); // markId -> { duration, ease, colorSpace, kinds: {channel: kind} }
     this.state = new Map(); // `${markId}/${channel}` -> per-item tween store
@@ -111,7 +152,7 @@ class Transitions {
     instances.set(this.id, this);
   }
 
-  attach(view) {
+  attach(view: VegaViewLike) {
     this.view = view;
     if (this.pending) this.wake();
     return this;
@@ -132,27 +173,27 @@ class Transitions {
   // -------------------------------------------------------------------------
   // Compile: authoring spec -> plain Vega spec
   // -------------------------------------------------------------------------
-  compile(spec) {
+  compile(spec: VegaSpec): vega.Spec {
     const out = structuredClone(spec);
     out.signals = [...(out.signals || []), { name: TICK, value: 0 }];
     this.compileMarks(out.marks || [], 'mark');
     return out;
   }
 
-  compileMarks(marks, path) {
+  compileMarks(marks: VegaMark[], path: string) {
     marks.forEach((mark, i) => {
       if (mark.transition) this.compileMark(mark, mark.name || `${path}${i}`);
-      if (mark.marks) this.compileMarks(mark.marks, `${mark.name || path + i}_`);
+      if ('marks' in mark && mark.marks) this.compileMarks(mark.marks, `${mark.name || path + i}_`);
     });
   }
 
-  compileMark(mark, markId) {
+  compileMark(mark: VegaMark, markId: string) {
     const cfg = { ...DEFAULTS, ...mark.transition };
     delete mark.transition;
 
-    const fail = (msg) => { throw new Error(`vega-transitions: mark "${markId}": ${msg}`); };
-    const enter = mark.encode?.enter || {};
-    const update = mark.encode?.update;
+    const fail: Fail = (msg) => { throw new Error(`vega-transitions: mark "${markId}": ${msg}`); };
+    const enter: Encoding = mark.encode?.enter || {};
+    const update: Encoding | undefined = mark.encode?.update;
     if (!update) fail('a transition needs an `encode.update` block with the target values');
 
     const ease = resolveEase(cfg.ease) || fail(`unknown ease "${cfg.ease}"`);
@@ -163,7 +204,7 @@ class Transitions {
     if (!channels.length) fail('no channels to animate; list them in `channels` or set them in both enter and update');
 
     const keyExpr = mark.key ? fieldExpr(mark.key) : 'datum';
-    const baseDelayExpr = cfg.delay?.signal != null ? `(${cfg.delay.signal})`
+    const baseDelayExpr = typeof cfg.delay === 'object' && cfg.delay?.signal != null ? `(${cfg.delay.signal})`
       : typeof cfg.delay === 'number' ? String(cfg.delay)
       : fail('delay must be a number or { signal }');
     let delayExpr = baseDelayExpr;
@@ -191,7 +232,7 @@ class Transitions {
       delayExpr = `(${baseDelayExpr}) + (${staggerExpr})`;
     }
 
-    const kinds = {};
+    const kinds: Record<string, ChannelKind> = {};
     for (const ch of channels) {
       if (!(ch in update)) fail(`channel "${ch}" has no target value in encode.update`);
       kinds[ch] = COLOR_CHANNELS.has(ch) ? 'color' : ch === 'text' ? 'text' : 'number';
@@ -208,8 +249,9 @@ class Transitions {
   // -------------------------------------------------------------------------
   // Runtime: called by Vega for every item, on every pulse that re-encodes it
   // -------------------------------------------------------------------------
-  tween(markId, channel, key, from, to, delay) {
+  tween(markId: string, channel: string, key: unknown, from: unknown, to: unknown, delay: number) {
     const mark = this.marks.get(markId);
+    if (!mark) return to;
     const store = this.store(markId, channel);
     const now = clock();
     let tw = store.get(key);
@@ -226,14 +268,14 @@ class Transitions {
     return this.valueAt(mark, channel, tw, now);
   }
 
-  valueAt(mark, channel, tw, now) {
+  valueAt(mark: CompiledMark, channel: string, tw: Tween, now: number) {
     const p = mark.duration > 0 ? (now - tw.start - tw.delay) / mark.duration : 1;
     if (p < 1) this.animating = true;
     const t = mark.ease(Math.min(1, Math.max(0, p)));
     return mix(mark.kinds[channel], mark.colorSpace, tw.from, tw.to, t);
   }
 
-  store(markId, channel) {
+  store(markId: string, channel: string) {
     const id = `${markId}/${channel}`;
     let s = this.state.get(id);
     if (!s) this.state.set(id, (s = new KeyStore()));
@@ -246,7 +288,7 @@ class Transitions {
     this.frame = nextFrame(async () => {
       this.frame = null;
       this.animating = false;
-      await this.view.signal(TICK, clock()).runAsync();
+      await this.view?.signal(TICK, clock()).runAsync();
       if (this.animating) this.wake();
     });
   }
@@ -255,36 +297,40 @@ class Transitions {
 // Items are keyed by the mark's `key` field when present (so a removed and
 // re-inserted datum keeps its tween), otherwise by datum object identity.
 class KeyStore {
-  objects: WeakMap<object, any>;
-  values: Map<any, any>;
+  objects: WeakMap<object, Tween>;
+  values: Map<unknown, Tween>;
 
   constructor() { this.objects = new WeakMap(); this.values = new Map(); }
-  map(key) { return isObject(key) ? this.objects : this.values; }
-  get(key) { return this.map(key).get(key); }
-  set(key, v) { this.map(key).set(key, v); }
+  get(key: unknown) {
+    return isObject(key) ? this.objects.get(key as object) : this.values.get(key);
+  }
+  set(key: unknown, tween: Tween) {
+    if (isObject(key)) this.objects.set(key as object, tween);
+    else this.values.set(key, tween);
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Interpolation
 // ---------------------------------------------------------------------------
-const colorCache = new Map();
+const colorCache = new Map<string, ColorInterpolation>();
 
-function mix(kind, space, a, b, t) {
+function mix(kind: ChannelKind, space: ColorSpace, a: unknown, b: unknown, t: number) {
   if (t >= 1 || a === b) return b;
-  if (kind === 'color' && isString(a) && isString(b)) {
+  if (kind === 'color' && typeof a === 'string' && typeof b === 'string') {
     const id = `${space}|${a}|${b}`;
     let f = colorCache.get(id);
     if (!f) colorCache.set(id, (f = interpolate(space)(a, b)));
     return f(t);
   }
-  if (Number.isFinite(a) && Number.isFinite(b)) {
+  if (typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b)) {
     const v = a + (b - a) * t;
     return kind === 'text' ? Math.round(v) : v;
   }
   return t > 0 ? b : a; // not interpolable (e.g. strings): snap once the tween starts
 }
 
-function resolveEase(name) {
+function resolveEase(name: string): Ease | undefined {
   const fn = name.startsWith('ease') ? name : `ease${name[0].toUpperCase()}${name.slice(1)}`;
   return expressionFunction(fn);
 }
@@ -293,7 +339,8 @@ function resolveEase(name) {
 // Value refs -> expressions. Mirrors vega-parser's encode/entry.js so that an
 // animated channel ends exactly where the static encoding would have put it.
 // ---------------------------------------------------------------------------
-function refExpr(enc, fail) {
+function refExpr(enc: ValueRef | ValueRef[] | undefined, fail: Fail): string {
+  if (enc == null) fail('missing encoding value reference');
   if (Array.isArray(enc)) fail('conditional (array) encodings are not supported yet');
   if (enc.gradient != null || enc.color != null) fail('gradient and color-component refs are not supported yet');
 
@@ -302,7 +349,7 @@ function refExpr(enc, fail) {
     : enc.value !== undefined ? quote(enc.value)
     : undefined;
 
-  if (enc.scale != null) v = scaleExpr(enc, v, fail);
+  if (enc.scale != null) v = scaleExpr(enc.scale, enc, v, fail);
   if (v === undefined) v = 'null';
   if (enc.exponent != null) v = `pow(${v},${propExpr(enc.exponent, fail)})`;
   if (enc.mult != null) v += `*${propExpr(enc.mult, fail)}`;
@@ -311,10 +358,10 @@ function refExpr(enc, fail) {
   return `(${v})`;
 }
 
-function scaleExpr(enc, v, fail) {
-  const s = isString(enc.scale) ? quote(enc.scale)
-    : enc.scale.signal ? `(${enc.scale.signal})`
-    : fieldExpr(enc.scale);
+function scaleExpr(scale: vega.Field, enc: ValueRef, v: string | undefined, fail: Fail) {
+  const s = typeof scale === 'string' ? quote(scale)
+    : 'signal' in scale && scale.signal ? `(${scale.signal})`
+    : fieldExpr(scale);
 
   if (enc.range != null) return `lerp(range(${s}), ${+enc.range})`;
   if (enc.extra) fail('`extra` band refs are not supported');
@@ -327,29 +374,29 @@ function scaleExpr(enc, v, fail) {
 
 // Like vega's stringValue, but single-quotes strings so the compiled spec
 // reads cleanly as JSON (no \" escapes).
-function quote(v) {
-  if (!isString(v)) return stringValue(v);
+function quote(v: unknown): string {
+  if (typeof v !== 'string') return stringValue(v);
   return `'${JSON.stringify(v).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'")}'`;
 }
 
-function propExpr(p, fail) {
-  return isObject(p) ? refExpr(p, fail) : p;
+function propExpr(p: number | boolean | ValueRef, fail: Fail) {
+  return typeof p === 'object' ? refExpr(p, fail) : p;
 }
 
-function fieldExpr(ref) {
-  return resolveField(isObject(ref) ? ref : { datum: ref });
+function fieldExpr(ref: vega.Field): string {
+  return resolveField(typeof ref === 'string' ? { datum: ref } : ref);
 }
 
-function resolveField(ref) {
+function resolveField(ref: Exclude<vega.Field, string>): string {
   let object, field;
-  if (ref.signal) {
+  if ('signal' in ref) {
     object = 'datum';
     field = ref.signal;
-  } else if (ref.group || ref.parent) {
+  } else if ('group' in ref || 'parent' in ref) {
     let level = Math.max(1, ref.level || 1);
     object = 'item';
     while (level-- > 0) object += '.mark.group';
-    if (ref.parent) {
+    if ('parent' in ref) {
       field = ref.parent;
       object += '.datum';
     } else {
@@ -359,8 +406,8 @@ function resolveField(ref) {
     object = 'datum';
     field = ref.datum;
   }
-  if (!ref.signal) {
-    field = isString(field) ? splitAccessPath(field).map(quote).join('][') : resolveField(field);
+  if (!('signal' in ref)) {
+    field = typeof field === 'string' ? splitAccessPath(field).map(quote).join('][') : resolveField(field);
   }
   return `${object}[${field}]`;
 }
