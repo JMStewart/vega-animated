@@ -1,8 +1,10 @@
 import { json } from '@codemirror/lang-json';
+import { lintGutter, setDiagnostics } from '@codemirror/lint';
 import { basicSetup, EditorView } from 'codemirror';
 import * as vega from 'vega';
 import { transitions, type TransitionController, type VegaSpec } from 'vega-animated';
 import { animatedBarSpec } from './default-spec';
+import { validateSpec } from './spec-validation';
 import './style.css';
 
 const editorHost = document.querySelector<HTMLDivElement>('#editor')!;
@@ -29,10 +31,19 @@ async function render(text: string, requestedRevision: number) {
   let animation: TransitionController | undefined;
   let view: vega.View | undefined;
   try {
-    const spec = JSON.parse(text) as VegaSpec | null;
-    if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
-      throw new Error('The spec must be a JSON object.');
+    const diagnostics = await validateSpec(text);
+    if (requestedRevision !== revision) return;
+    editor.dispatch(setDiagnostics(editor.state, diagnostics));
+    const errorsFound = diagnostics.filter(({ severity }) => severity === 'error');
+    if (errorsFound.length) {
+      const first = errorsFound[0];
+      const line = editor.state.doc.lineAt(first.from).number;
+      const remaining = errorsFound.length - 1;
+      const more = remaining ? ` (${remaining} more in the editor)` : '';
+      reportError(`Line ${line}: ${first.message}${more}`);
+      return;
     }
+    const spec = JSON.parse(text) as VegaSpec;
 
     // Render offscreen so a failed or superseded edit cannot replace the chart.
     const chart = document.createElement('div');
@@ -74,12 +85,13 @@ async function render(text: string, requestedRevision: number) {
 
 const initialText = JSON.stringify(animatedBarSpec, null, 2);
 
-new EditorView({
+const editor = new EditorView({
   parent: editorHost,
   doc: initialText,
   extensions: [
     basicSetup,
     json(),
+    lintGutter(),
     EditorView.contentAttributes.of({ 'aria-label': 'Vega JSON spec', spellcheck: 'false' }),
     EditorView.updateListener.of((update) => {
       if (!update.docChanged) return;

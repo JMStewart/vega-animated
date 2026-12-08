@@ -9,9 +9,11 @@
   },
   "dependencies": {
     "@codemirror/lang-json": "^6",
+    "@codemirror/lint": "^6.9.8",
     "codemirror": "^6",
     "vega": "^6.4.0",
-    "vega-animated": "workspace:*"
+    "vega-animated": "workspace:*",
+    "vscode-json-languageservice": "^5.7.2"
   },
   "devDependencies": {
     "vite": "^6.0.0"

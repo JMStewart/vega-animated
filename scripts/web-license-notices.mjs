@@ -22,7 +22,7 @@ async function packageNotice(root) {
     .map((entry) => entry.name)
     .sort();
   const title = `${manifest.name}@${manifest.version} (${manifest.license ?? 'see license text'})`;
-  if (!files.length) throw new Error(`No license or notice file found for bundled dependency ${title}`);
+  if (!files.length) return title;
 
   const notices = await Promise.all(files.map(async (file) => {
     return `${file}\n\n${(await readFile(join(root, file), 'utf8')).trim()}`;

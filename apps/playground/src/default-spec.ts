@@ -1,3 +1,5 @@
+import type { VegaSpec } from 'vega-animated';
+
 const chartData = [
   { category: 'A', amount: 28 },
   { category: 'B', amount: 55 },
@@ -76,7 +78,7 @@ export const animatedBarSpec = {
         enter: {
           x: { scale: 'xscale', field: 'category', band: 0.5 },
           y: { scale: 'yscale', value: 0, offset: -6 },
-          text: { value: 0 },
+          text: { signal: '0' },
           align: { value: 'center' },
           baseline: { value: 'bottom' },
           fill: { value: '#555' },
@@ -90,4 +92,4 @@ export const animatedBarSpec = {
       transition: { duration: 500, stagger, ease: 'cubicOut' },
     },
   ],
-};
+} satisfies VegaSpec;
