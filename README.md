@@ -10,3 +10,10 @@ to serve the built demo.
 
 See the [package README](packages/vega-animated/README.md) for the API and the
 [implementation plan](docs/vega-transitions-plan.md) for the roadmap.
+
+## License
+
+Original project code is [MIT-licensed](LICENSE). The
+[library's third-party notices](packages/vega-animated/THIRD_PARTY_NOTICES.txt) cover the
+code adapted from Vega. The demo and playground builds include license and notice files
+alongside their browser assets.

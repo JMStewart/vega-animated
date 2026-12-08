@@ -1,6 +1,7 @@
 {
   "name": "@vega-animated/playground",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

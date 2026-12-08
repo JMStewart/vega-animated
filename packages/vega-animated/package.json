@@ -1,6 +1,7 @@
 {
   "name": "vega-animated",
   "version": "0.1.0",
+  "license": "(MIT AND BSD-3-Clause)",
   "description": "Transitions for extended Vega specifications.",
   "type": "module",
   "exports": {
@@ -11,7 +12,8 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "sideEffects": true,
   "scripts": {

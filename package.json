@@ -1,6 +1,7 @@
 {
   "name": "vega-animated-workspace",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "dev": "pnpm --filter vega-animated dev",

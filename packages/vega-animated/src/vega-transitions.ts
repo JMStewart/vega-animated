@@ -336,8 +336,8 @@ function resolveEase(name: string): Ease | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// Value refs -> expressions. Mirrors vega-parser's encode/entry.js so that an
-// animated channel ends exactly where the static encoding would have put it.
+// Value refs -> expressions, adapted from vega-parser's encode/entry.js.
+// See THIRD_PARTY_NOTICES.txt for the upstream BSD-3-Clause license.
 // ---------------------------------------------------------------------------
 function refExpr(enc: ValueRef | ValueRef[] | undefined, fail: Fail): string {
   if (enc == null) fail('missing encoding value reference');
