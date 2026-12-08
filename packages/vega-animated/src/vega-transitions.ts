@@ -16,7 +16,7 @@
 //       duration: 750,                  // ms (default 500)
 //       delay: 150,                         // optional fixed delay in ms (default 0)
 //       stagger: {                          // optional visual-order delay per item
-//         scale: 'xscale', field: 'category', interval: 80,
+//         scale: 'xscale', field: 'category', interval: 80, by: 'domain',
 //       },
 //       // Or use delay: { signal: '...' } for an arbitrary Vega expression.
 //       ease: 'cubicInOut',             // any Vega ease* function, minus the prefix
@@ -73,6 +73,12 @@ let nextId = 0;
 expressionFunction('vt_tween', (instanceId, markId, channel, key, from, to, delay) => {
   const instance = instances.get(instanceId);
   return instance ? instance.tween(markId, channel, key, from, to, delay) : to;
+});
+
+expressionFunction('vt_stagger_delay', (value, interval) => {
+  if (!Number.isFinite(value) || value < 0) return 0;
+  const delay = value * interval;
+  return Number.isFinite(delay) ? delay : 0;
 });
 
 export function transitions(spec) {
@@ -163,7 +169,7 @@ class Transitions {
     let delayExpr = baseDelayExpr;
 
     if (cfg.stagger != null) {
-      const { scale, field, interval } = cfg.stagger;
+      const { scale, field, interval, by = 'domain' } = cfg.stagger;
       if (!isString(scale) || !isString(field)) {
         fail('stagger needs string `scale` and `field` properties');
       }
@@ -171,7 +177,17 @@ class Transitions {
         fail('stagger `interval` must be a non-negative number of milliseconds');
       }
 
-      const staggerExpr = `indexof(domain(${quote(scale)}), ${fieldExpr(field)}) * ${interval}`;
+      if (by !== 'domain' && by !== 'range' && by !== 'value') {
+        fail('stagger `by` must be "domain", "range", or "value"');
+      }
+
+      const scaleName = quote(scale);
+      const input = fieldExpr(field);
+      const output = `scale(${scaleName}, ${input})`;
+      const position = by === 'range' ? `indexof(range(${scaleName}), ${output})` : output;
+      const staggerExpr = by === 'domain'
+        ? `indexof(domain(${scaleName}), ${input}) * ${interval}`
+        : `vt_stagger_delay(${position}, ${interval})`;
       delayExpr = `(${baseDelayExpr}) + (${staggerExpr})`;
     }
 

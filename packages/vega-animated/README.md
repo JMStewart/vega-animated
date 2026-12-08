@@ -74,9 +74,19 @@ when the view is no longer used.
 }
 ```
 
-`duration`, `delay`, and `stagger.interval` are measured in milliseconds. `stagger` animates items
-in the supplied scale's domain order: its delay is added to the fixed `delay`. For custom timing,
-`delay` also accepts `{ signal: '...' }`, an arbitrary Vega expression. `ease` accepts Vega ease
+`duration`, `delay`, and `stagger.interval` are measured in milliseconds. The stagger multiplies
+`interval` by the value selected by `stagger.by` and adds the result to `delay`.
+
+| `by` | Multiplier |
+| --- | --- |
+| `"domain"` (default) | Zero-based index of the field value in the scale domain. |
+| `"range"` | Zero-based index of the scaled output in the scale range. Uses the first match, or adds zero delay if there is no match. |
+| `"value"` | The scaled output itself, which must be a finite, nonnegative number to add a delay. |
+
+For example, `"stagger": {"by": "range", "scale": "unemployment_color", "field": "rate", "interval": 100}`
+starts all counties in the same color band together, with each successive band starting 100 ms later.
+
+For custom timing, `delay` also accepts `{ signal: '...' }`, an arbitrary Vega expression. `ease` accepts Vega ease
 names with or without the `ease` prefix. If `channels` is omitted, the library animates the
 channels that appear in both `enter` and `update`.
 
